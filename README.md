@@ -23,9 +23,21 @@ HTML file — no assets, no network, plays fully offline.
   zoom and a confetti cannon over the finish.
 - **8 racers on a grid** — you start last and fight through the pack; live
   position, lap counter, race clock, best lap, speedometer and a minimap.
-- **Item boxes** — glowing `?` boxes hand out position-weighted items:
-  🍊 Orange Boost, ⭐ Super Star (invincible, spins rivals), 🍒 Cherry
-  Shield, 🍌 Peel Drop.
+- **Item boxes** — glowing `?` boxes hand out position-weighted items
+  with a roulette spin in the HUD: 🍊 Orange Boost, ⭐ Super Star
+  (invincible, spins rivals), 🍒 Cherry Shield, 🍌 Peel Drop and
+  🎯 Cherry Missile, a homing shot that chases the rival ahead and can
+  be shaken off in a sharp corner or blocked by a shield.
+- **Boost pads** — pulsing cyan chevron strips on the racing line fire a
+  clean mini-boost, rewarding the brave line between item rows.
+- **Smarter rivals** — AI karts swing wide of peels, change lane to
+  overtake instead of shunting, save missiles for targets in range and
+  raise shields when a missile is hunting them.
+- **A living grove** — wildflowers, festival bunting, drifting cloud
+  shadows, baked asphalt speckle, off-road dust, drift smoke, speed
+  streaks while boosting and a synthesized orchard music loop.
+- **Podium finish** — medal steps for the top three, gaps to the winner
+  and best laps in the final standings.
 - **Drift mini-turbo** — hold Shift through a corner, release for a boost;
   sparks turn blue, then gold, as the charge builds.
 - **Real race feel** — off-road grass slows you down, karts bump and spin,

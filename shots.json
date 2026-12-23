@@ -1,1 +1,1 @@
-[{"name":"1-grid.jpg","query":"?shot=grid"},{"name":"2-race.jpg","query":"?shot=race"},{"name":"3-items.jpg","query":"?shot=items"},{"name":"4-finish.jpg","query":"?shot=finish"}]
+[{"name":"1-grid.jpg","query":"?shot=grid&track=2"},{"name":"2-race.jpg","query":"?shot=race&track=0"},{"name":"3-items.jpg","query":"?shot=items&track=1"},{"name":"4-finish.jpg","query":"?shot=finish&track=0"}]
