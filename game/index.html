@@ -192,7 +192,7 @@ function placeGrid(){
     const r=racers[ri],back=2+Math.floor(slot/2),side=(slot%2===0?-1:1);
     const idx=((N-back*7)%N+N)%N,s=S[idx];
     r.x=s.x+s.nx*side*track.road*0.24;r.y=s.y+s.ny*side*track.road*0.24;
-    r.a=Math.atan2(s.ty,s.tx);r.idx=idx;r.prog=-(back*7)/N*track.len-slot*2;
+    r.a=Math.atan2(s.ty,s.tx);r.idx=idx;r.prog=-(back*7)/N*track.len;
   });
   boxes=[];peels=[];particles=[];floaters=[];
   for(let k=0;k<7;k++){
@@ -568,7 +568,7 @@ function drawKart(r){
   ctx.fillStyle="#fff";ctx.fillText(label,r.x,r.y-43);ctx.restore();
 }
 function drawMinimap(){
-  const b=track.bounds,mw=168,mh=132,x0=W-mw-124,y0=H-mh-16;
+  const b=track.bounds,mw=168,mh=132,x0=W-mw-16,y0=H-mh-126;
   const sx=mw/(b.maxx-b.minx),sy=mh/(b.maxy-b.miny),sc=Math.min(sx,sy)*0.92;
   const ox=x0+mw/2-(b.minx+b.maxx)/2*sc,oy=y0+mh/2-(b.miny+b.maxy)/2*sc;
   ctx.save();
@@ -695,7 +695,7 @@ window.addEventListener('pointerdown',()=>{initAudio();if(AC&&AC.state==='suspen
   if(!shot)return;
   trackIdx=q.get('track')==='1'?1:0;
   resetRace();
-  if(shot==='grid'){state='count';countT=3.4;document.getElementById('msg').textContent='3';}
+  if(shot==='grid'){state='count';countT=2.4;document.getElementById('msg').textContent='3';}
   if(shot==='race'||shot==='items'||shot==='finish'){
     state='race';document.getElementById('msg').textContent='';
     const S=track.samples,N=S.length;
@@ -706,8 +706,9 @@ window.addEventListener('pointerdown',()=>{initAudio();if(AC&&AC.state==='suspen
       r.prog=0.16*track.len+(7-i)*46;r.lap=shot==='finish'?3:2;r.lapStart=38;
     });
     raceT=shot==='finish'?96.4:54.2;
+    racers.forEach(r=>{r.bestLap=41.8;r.lastLap=42.4;});
+    document.getElementById('toast').style.opacity=0;
     racers[0].item='boost';racers[0].boostT=1.2;racers[1].shieldT=6;racers[2].starT=4;
-    toast(shot==='items'?'Got ⭐ SUPER STAR — Space to use!':'Lap 2 — 0:41.8');
     if(shot==='items'){racers[0].item='star';peels.push({x:racers[0].x+90,y:racers[0].y+40,age:2,owner:1});}
     if(shot==='finish'){racers[0].lap=3;toast('🏁 Final lap!');}
     for(let k=0;k<26;k++)particles.push({x:racers[0].x-30-k*7,y:racers[0].y+(Math.random()-0.5)*22,
