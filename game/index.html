@@ -77,7 +77,11 @@
   #lapDelta.bad{color:#e63b3b}
   #slip{position:absolute;bottom:128px;right:16px;padding:6px 14px;
     font-weight:900;font-size:14px;color:#0d7a5f;display:none}
-  @media (max-width:760px){#tower{display:none}}
+  #ticker{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);
+    padding:8px 20px;font-weight:800;font-size:15px;white-space:nowrap;
+    max-width:92vw;overflow:hidden;text-overflow:ellipsis;display:none}
+  #ticker b{color:#e86a00}
+  @media (max-width:760px){#tower{display:none}#ticker{display:none!important}}
   @media (pointer:coarse){#touch.on{display:flex}}
 </style>
 </head>
@@ -91,6 +95,7 @@
     <div class="panel" id="speedBox"><span class="num" id="speedNum">0</span> km/h</div>
     <div class="panel" id="itemBox"><div id="itemIcon">·</div><div id="itemName">NO ITEM</div></div>
     <div class="panel" id="tower"><h3>STANDINGS</h3><div id="towerRows"></div></div>
+    <div class="panel" id="ticker"></div>
     <div class="panel" id="lapDelta"></div>
     <div class="panel" id="slip">💨 SLIPSTREAM!</div>
     <div id="pauseCard"><div class="panel card">
@@ -259,6 +264,7 @@ function resetRace(){
   revHeld=0;startBoostDone=false;slipT=0;lapDeltaT=0;confetti.length=0;
   document.getElementById('lapDelta').style.display='none';
   document.getElementById('slip').style.display='none';
+  resetTicker();towerPrev.clear();
   document.getElementById('menu').style.display='none';
   document.getElementById('finish').style.display='none';
   document.getElementById('hud').style.display='block';
@@ -677,7 +683,8 @@ function updateTower(){
     const gap=r.finished?"FIN":(i===0?"—":gapM+" m");
     return `<div class="row2${r.isPlayer?' me':''}">`+
       `<span>${i+1}</span><span class="dot" style="background:${r.def.kart}"></span>`+
-      `<span>${r.def.name}</span><span class="gap">${gap}</span></div>`;
+      `<span>${r.def.name}${towerArrow(r,i+1)}</span>`+
+      `<span class="gap">${gap}</span></div>`;
   }).join('');
 }
 /* Wrong-way warning: heading against the track tangent at speed. */
@@ -824,6 +831,67 @@ function quitToMenu(){
   document.getElementById('touch').classList.remove('on');
   track=buildTrack(TRACKS[trackIdx]);placeGrid();
 }
+/* Race-director ticker: a running commentary line that narrates the
+   lead battle, your overtakes and the closing laps. It watches the
+   standings a few times a second and only speaks when something changed,
+   so it never spams the same line twice in a row. */
+const ticker={lastLeader:-1,lastPos:0,lastLap:1,shownUntil:0,lastText:""};
+function tickerSay(html,holdSec){
+  if(html===ticker.lastText&&raceT<ticker.shownUntil)return;
+  ticker.lastText=html;
+  const el=document.getElementById('ticker');
+  el.innerHTML=html;
+  el.style.display='block';
+  ticker.shownUntil=raceT+(holdSec||4.5);
+}
+function stepTicker(){
+  const el=document.getElementById('ticker');
+  if(state!=='race'){
+    if(state!=='finish')el.style.display='none';
+    return;
+  }
+  const rows=standings(),leader=rows[0],me=racers[0];
+  const myPos=rows.indexOf(me)+1;
+  if(ticker.lastLeader>=0&&leader.i!==ticker.lastLeader){
+    tickerSay(leader.isPlayer
+      ?"🏆 <b>You take the lead!</b> The grove goes wild!"
+      :"📣 <b>"+leader.def.name+"</b> takes the lead!");
+  }else if(ticker.lastPos>0&&myPos<ticker.lastPos){
+    tickerSay("⬆️ <b>"+ord(myPos)+"</b> — nice overtake, Luge!");
+  }else if(ticker.lastPos>0&&myPos>ticker.lastPos&&myPos>=7){
+    tickerSay("⚠️ Down to <b>"+ord(myPos)+"</b> — grab an item box!");
+  }else if(me.lap!==ticker.lastLap&&me.lap===LAPS){
+    tickerSay("🏁 <b>Final lap!</b> Everything on the line now.",6);
+  }else if(me.lap!==ticker.lastLap){
+    tickerSay("⏱ Lap <b>"+me.lap+"</b> of "+LAPS+" — "+
+      ord(myPos)+" and pushing.");
+  }else if(raceT>ticker.shownUntil&&raceT>20&&raceT%17<0.05){
+    const gap=Math.max(0,Math.round(leader.prog-me.prog));
+    tickerSay(myPos===1
+      ?"🍊 <b>Luge leads</b> the Orange Grove Grand Prix."
+      :"📍 <b>"+gap+" m</b> to the lead — slipstream a rival!");
+  }
+  ticker.lastLeader=leader.i;
+  ticker.lastPos=myPos;
+  ticker.lastLap=me.lap;
+  if(raceT>ticker.shownUntil)el.style.display='none';
+}
+function resetTicker(){
+  ticker.lastLeader=-1;ticker.lastPos=0;ticker.lastLap=1;
+  ticker.shownUntil=0;ticker.lastText="";
+  document.getElementById('ticker').style.display='none';
+}
+/* Position-change arrows in the standings tower: remember each racer's
+   last tower position and mark climbers and fallers. */
+const towerPrev=new Map();
+function towerArrow(r,pos){
+  const prev=towerPrev.get(r.i);
+  towerPrev.set(r.i,pos);
+  if(prev==null||prev===pos)return "";
+  return pos<prev
+    ?' <span style="color:#0d7a5f">▲</span>'
+    :' <span style="color:#e63b3b">▼</span>';
+}
 function updateHUD(){
   const p=racers[0];if(!p)return;
   document.getElementById('posNum').textContent=ord(positionOf(p));
@@ -898,7 +966,7 @@ function frame(ts){
     for(const pt of particles){pt.t+=dt;pt.x+=pt.vx*dt;pt.y+=pt.vy*dt;}
     particles=particles.filter(pt=>pt.t<pt.life);
     stepConfetti(dt);checkWrongWay(dt);updateTower();updateLights();
-    stepSlipstream(dt);stepStartBoost(dt);stepLapDelta(dt);
+    stepSlipstream(dt);stepStartBoost(dt);stepLapDelta(dt);stepTicker();
     if(AC&&engineGain){
       const p=racers[0];
       engineGain.gain.value=muted?0:0.028+Math.abs(p.speed)/452*0.03;
