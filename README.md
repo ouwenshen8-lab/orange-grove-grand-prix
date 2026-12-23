@@ -32,6 +32,12 @@ HTML file — no assets, no network, plays fully offline.
   AI rivals take racing lines, brake for corners and rubber-band gently.
 - **Three difficulties**, countdown start, finish standings with best laps,
   pause, mute, and synthesized engine/item/fanfare sound (WebAudio).
+- **Slipstream** — tuck in behind a rival on a straight and the air pulls
+  you along, with wind streaks and an on-screen tell.
+- **Rocket start** — hold accelerate as the lights go green for a launch
+  boost; hold it too long and the engine bogs down.
+- **Lap delta chip** after every lap, and a pause card with resume,
+  restart and quit-to-menu.
 - **Keyboard, mouse and touch** — touch buttons appear on phones/tablets.
 
 ## Controls

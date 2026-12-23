@@ -65,6 +65,18 @@
     border:3px solid #0d1c2a;display:block}
   #lights i.on{background:#e63b3b;box-shadow:0 0 18px #e63b3b}
   #lights.go i{background:#2ecc71;box-shadow:0 0 18px #2ecc71}
+  #pauseCard{position:absolute;inset:0;display:none;align-items:center;
+    justify-content:center;background:rgba(23,50,74,.45);pointer-events:auto}
+  #pauseCard .card{padding:26px 34px;text-align:center;min-width:300px}
+  #pauseCard h1{font-size:34px;color:#e86a00;margin-bottom:6px}
+  #pauseCard p{font-size:14px;margin-bottom:14px;color:#5b5f6b}
+  #pauseCard .col{display:flex;flex-direction:column;gap:10px}
+  #lapDelta{position:absolute;top:118px;right:14px;padding:7px 14px;
+    font-weight:900;font-size:16px;display:none}
+  #lapDelta.good{color:#0d7a5f}
+  #lapDelta.bad{color:#e63b3b}
+  #slip{position:absolute;bottom:128px;right:16px;padding:6px 14px;
+    font-weight:900;font-size:14px;color:#0d7a5f;display:none}
   @media (max-width:760px){#tower{display:none}}
   @media (pointer:coarse){#touch.on{display:flex}}
 </style>
@@ -79,6 +91,17 @@
     <div class="panel" id="speedBox"><span class="num" id="speedNum">0</span> km/h</div>
     <div class="panel" id="itemBox"><div id="itemIcon">·</div><div id="itemName">NO ITEM</div></div>
     <div class="panel" id="tower"><h3>STANDINGS</h3><div id="towerRows"></div></div>
+    <div class="panel" id="lapDelta"></div>
+    <div class="panel" id="slip">💨 SLIPSTREAM!</div>
+    <div id="pauseCard"><div class="panel card">
+      <h1>⏸ Paused</h1>
+      <p id="pauseInfo">Orange Grove Loop · Lap 1/3</p>
+      <div class="col">
+        <button class="primary" id="resumeBtn">RESUME</button>
+        <button id="restartBtn">RESTART RACE</button>
+        <button id="quitBtn">QUIT TO MENU</button>
+      </div>
+    </div></div>
     <div id="wrongWay">⚠ WRONG WAY!</div>
     <div id="lights"><i></i><i></i><i></i></div>
     <div id="msg"></div><div id="toast"></div>
@@ -233,6 +256,9 @@ function placeGrid(){
 function resetRace(){
   track=buildTrack(TRACKS[trackIdx]);placeGrid();
   raceT=0;countT=3.6;paused=false;state="count";
+  revHeld=0;startBoostDone=false;slipT=0;lapDeltaT=0;confetti.length=0;
+  document.getElementById('lapDelta').style.display='none';
+  document.getElementById('slip').style.display='none';
   document.getElementById('menu').style.display='none';
   document.getElementById('finish').style.display='none';
   document.getElementById('hud').style.display='block';
@@ -366,7 +392,10 @@ function stepRacer(r,dt){
   const lapNow=clamp(Math.floor(r.prog/track.len)+1,1,LAPS+1);
   if(lapNow>r.lap&&!r.finished){
     const lt=raceT-r.lapStart;r.lapStart=raceT;
-    if(r.lap>=1&&lt>5){r.lastLap=lt;r.bestLap=r.bestLap==null?lt:Math.min(r.bestLap,lt);}
+    if(r.lap>=1&&lt>5){
+      if(r.isPlayer)showLapDelta(lt,r.bestLap);
+      r.lastLap=lt;r.bestLap=r.bestLap==null?lt:Math.min(r.bestLap,lt);
+    }
     r.lap=lapNow;
     if(r.isPlayer&&lapNow<=LAPS){sfx.lap();toast(lapNow===LAPS?"🏁 Final lap!":"Lap "+lapNow+" — "+fmtTime(lt));}
   }
@@ -449,6 +478,7 @@ function onPlayerFinish(){
 function togglePause(){
   paused=!paused;toast(paused?"⏸ Paused — P to resume":"▶ Go!");
   document.getElementById('pauseBtn').textContent=paused?"▶ Resume":"⏸ Pause";
+  syncPauseCard();
 }
 
 /* ---------- Drawing ---------- */
@@ -699,6 +729,101 @@ function drawConfetti(){
   }
   ctx.globalAlpha=1;
 }
+/* Slipstream: tuck in behind a rival on a straight and the air pulls
+   you along. Checked for every racer, shown only for the player. */
+function slipstreamFor(r){
+  if(r.speed<260||r.spinT>0)return null;
+  const fx=Math.cos(r.a),fy=Math.sin(r.a);
+  for(const o of racers){
+    if(o===r||o.finished)continue;
+    const dx=o.x-r.x,dy=o.y-r.y;
+    const ahead=dx*fx+dy*fy;
+    const side=Math.abs(-dx*fy+dy*fx);
+    if(ahead>46&&ahead<150&&side<30)return o;
+  }
+  return null;
+}
+let slipT=0;
+function stepSlipstream(dt){
+  let playerSlipping=false;
+  for(const r of racers){
+    const target=slipstreamFor(r);
+    if(!target)continue;
+    r.speed+=150*dt;
+    if(r.isPlayer){
+      playerSlipping=true;
+      if(Math.random()<0.7)
+        particles.push({x:r.x-Math.cos(r.a)*26,y:r.y-Math.sin(r.a)*26,
+          vx:-Math.cos(r.a)*220,vy:-Math.sin(r.a)*220,
+          t:0,life:0.3,col:"#bfe8ff",r:3});
+    }
+  }
+  slipT=playerSlipping?slipT+dt:0;
+  document.getElementById('slip').style.display=
+    slipT>0.25?'block':'none';
+}
+/* Start boost: hold accelerate as the lights go green and you launch.
+   Too early and the engine bogs down instead — a small timing game. */
+let revHeld=0,startBoostDone=false;
+function stepStartBoost(dt){
+  const p=racers[0];
+  if(state==='count'){
+    if(playerInput().gas)revHeld+=dt;
+    return;
+  }
+  if(state!=='race'||startBoostDone)return;
+  startBoostDone=true;
+  if(revHeld>0.25&&revHeld<2.2){
+    p.boostT=Math.max(p.boostT,1.1);
+    toast("🚀 Rocket start!");
+    sfx.boost();cam.shake=5;
+    burst(p.x,p.y,22,"#ffd23e");
+  }else if(revHeld>=2.2){
+    p.speed*=0.35;
+    toast("💨 Bogged down — ease off next time!");
+  }
+  revHeld=0;
+}
+/* Lap delta chip: how the lap just finished compares with your best. */
+let lapDeltaT=0;
+function showLapDelta(lapTime,bestBefore){
+  const el=document.getElementById('lapDelta');
+  if(bestBefore==null){
+    el.textContent="⏱ Lap "+fmtTime(lapTime);
+    el.className="panel good";
+  }else{
+    const d=lapTime-bestBefore;
+    el.textContent=(d<=0?"▼ ":"▲ ")+Math.abs(d).toFixed(1)+"s vs best";
+    el.className="panel "+(d<=0?"good":"bad");
+  }
+  el.style.display='block';
+  lapDeltaT=4;
+}
+function stepLapDelta(dt){
+  if(lapDeltaT<=0)return;
+  lapDeltaT-=dt;
+  if(lapDeltaT<=0)document.getElementById('lapDelta').style.display='none';
+}
+/* Pause card wiring: resume, restart the same race, or quit to menu. */
+function syncPauseCard(){
+  const card=document.getElementById('pauseCard');
+  card.style.display=paused?'flex':'none';
+  if(paused){
+    const p=racers[0];
+    document.getElementById('pauseInfo').textContent=
+      TRACKS[trackIdx].name+" · Lap "+Math.min(p.lap,LAPS)+"/"+LAPS+
+      " · "+ord(positionOf(p))+" · "+fmtTime(raceT);
+  }
+}
+function quitToMenu(){
+  paused=false;syncPauseCard();
+  state='menu';
+  document.getElementById('hud').style.display='none';
+  document.getElementById('finish').style.display='none';
+  document.getElementById('menu').style.display='flex';
+  document.getElementById('touch').classList.remove('on');
+  track=buildTrack(TRACKS[trackIdx]);placeGrid();
+}
 function updateHUD(){
   const p=racers[0];if(!p)return;
   document.getElementById('posNum').textContent=ord(positionOf(p));
@@ -760,6 +885,7 @@ function frame(ts){
     else if(countT>0){if(msg.textContent!=="GO!"){msg.textContent="GO!";sfx.go();}}
     else{msg.textContent="";state='race';countShown=4;
       racers.forEach(r=>r.lapStart=0);}
+    stepStartBoost(dt);
     render();updateHUD();updateTower();updateLights();return;
   }
   if(state==='race'||state==='finish'){
@@ -772,6 +898,7 @@ function frame(ts){
     for(const pt of particles){pt.t+=dt;pt.x+=pt.vx*dt;pt.y+=pt.vy*dt;}
     particles=particles.filter(pt=>pt.t<pt.life);
     stepConfetti(dt);checkWrongWay(dt);updateTower();updateLights();
+    stepSlipstream(dt);stepStartBoost(dt);stepLapDelta(dt);
     if(AC&&engineGain){
       const p=racers[0];
       engineGain.gain.value=muted?0:0.028+Math.abs(p.speed)/452*0.03;
@@ -806,6 +933,11 @@ document.getElementById('menuBtn').addEventListener('click',()=>{
   track=buildTrack(TRACKS[trackIdx]);placeGrid();
 });
 document.getElementById('pauseBtn').addEventListener('click',togglePause);
+document.getElementById('resumeBtn').addEventListener('click',togglePause);
+document.getElementById('restartBtn').addEventListener('click',()=>{
+  paused=false;syncPauseCard();resetRace();
+});
+document.getElementById('quitBtn').addEventListener('click',quitToMenu);
 window.addEventListener('pointerdown',()=>{initAudio();if(AC&&AC.state==='suspended')AC.resume();},{once:false});
 /* Screenshot / demo hooks: ?shot=grid|race|items|finish stages a real scene for captures. */
 (function(){
