@@ -14,9 +14,13 @@ HTML file — no assets, no network, plays fully offline.
 
 ## The game
 
-- **Two circuits** — Orange Grove Loop and Seaside Cherry Circuit, each a
-  closed spline track with red/white kerbs, chequered start/finish, a
-  grandstand, orange and cherry trees (beach umbrellas by the sea).
+- **Three circuits** — Orange Grove Loop, Seaside Cherry Circuit and the
+  dusk-lit Sunset Citrus Speedway, each a closed spline track with red/white
+  kerbs, chequered start/finish, a grandstand, orange and cherry trees
+  (beach umbrellas by the sea, a low sun and warm wash at sunset).
+- **Live standings tower** with kart colours and gaps to the leader,
+  countdown start lights, a wrong-way warning, speed-sensitive camera
+  zoom and a confetti cannon over the finish.
 - **8 racers on a grid** — you start last and fight through the pack; live
   position, lap counter, race clock, best lap, speedometer and a minimap.
 - **Item boxes** — glowing `?` boxes hand out position-weighted items:
